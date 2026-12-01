@@ -1,1 +1,6 @@
-{}
+{
+  "/courses/ai-agents/": "/courses/ai-training/",
+  "/courses/ai-for-project-managers/": "/courses/ai-training/",
+  "/courses/ai-productivity/": "/courses/ai-training/",
+  "/courses/ai-strategy-governance/": "/courses/ai-training/"
+}

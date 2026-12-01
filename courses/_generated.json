@@ -1,20 +1,4 @@
 {
-  "ai-agents": {
-    "category": "/courses/ai-training/",
-    "code": "AIAG"
-  },
-  "ai-for-project-managers": {
-    "category": "/courses/ai-training/",
-    "code": "ARTI1"
-  },
-  "ai-productivity": {
-    "category": "/courses/ai-training/",
-    "code": "AIPR"
-  },
-  "ai-strategy-governance": {
-    "category": "/courses/ai-training/",
-    "code": "AIST"
-  },
   "bcs-essentials-ai": {
     "category": "/courses/bcs-training/",
     "code": "BCSE"
@@ -28,7 +12,7 @@
     "code": "CERT27"
   },
   "cipm": {
-    "category": "/courses/data-protection/",
+    "category": "/courses/iapp-training/",
     "code": "CERT8"
   },
   "cipt": {
@@ -52,11 +36,11 @@
     "code": "ISO25"
   },
   "data-protection-practitioner": {
-    "category": "/courses/data-protection/",
+    "category": "/courses/compliance-training/",
     "code": "CERT35"
   },
   "dpo-ready": {
-    "category": "/courses/iapp-training/",
+    "category": "/courses/compliance-training/",
     "code": "EURO"
   },
   "gdpr-awareness": {
@@ -68,7 +52,7 @@
     "code": "CERT14"
   },
   "iapp-foundations-of-privacy-and-data-protection": {
-    "category": "/courses/data-protection/",
+    "category": "/courses/business-analysis-design/",
     "code": "IAPP2"
   },
   "iso-22301-lead-auditor": {
@@ -92,11 +76,11 @@
     "code": "ISO2"
   },
   "iso-27005-risk-manager": {
-    "category": "/courses/risk-management/",
+    "category": "/courses/iso-standards/",
     "code": "ISO212"
   },
   "iso-27035-lead-incident-manager": {
-    "category": "/courses/risk-management/",
+    "category": "/courses/iso-standards/",
     "code": "ISO213"
   },
   "iso-27701-lead-implementer": {
