@@ -6,7 +6,7 @@
 #   python _build_pages.py
 # Static copy (headings, buttons, shared claims) is the same approved set used
 # on the hand-built pages. Course body content comes verbatim from the feed.
-import json, os, re, shutil, sys, time, html, urllib.request
+import datetime, json, os, re, shutil, sys, time, html, urllib.request
 from html.parser import HTMLParser
 
 import _course_extras as extras
@@ -46,6 +46,11 @@ MAX_WITHDRAWALS_PER_RUN = 2
 # Courses the site owner has confirmed were archived on purpose (see the notes in the
 # file). These do not count towards the limit above.
 APPROVED_REMOVALS = "approved-removals.txt"
+# More removals than the limit are not refused for good, they wait: if the same courses
+# are still missing this many hours later they come off automatically. A feed fault has
+# cleared by then, a deliberate archive has not.
+HOLD_HOURS = 12
+PENDING = "courses/_pending_removals.json"
 
 SLUGS = {
     "EURO": "dpo-ready", "CERT8": "cipm", "ISO2": "iso-27001-lead-implementer",
@@ -959,6 +964,79 @@ def read_approved_removals():
     return {l.rstrip("/").split("/")[-1].lower() for l in lines if l and not l.startswith("#")}
 
 
+def read_pending():
+    """{"hold": nothing is being rebuilt, "first_seen": slug -> when it went missing (UTC)}"""
+    try:
+        with open(os.path.join(BASE, PENDING), encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("first_seen"), dict):
+            return {"hold": data.get("hold") is True, "first_seen": data["first_seen"]}
+    except (ValueError, OSError):
+        pass
+    return {"hold": False, "first_seen": {}}
+
+
+def write_pending(hold, first_seen):
+    data = {"hold": hold, "first_seen": first_seen}
+    if data == read_pending():
+        return
+    with open(os.path.join(BASE, PENDING), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, indent=2, sort_keys=True)
+        f.write("\n")
+
+
+# Courses missing from Arlo whose pages must stay for now. Set by hold_removals.
+HELD = set()
+
+
+def hold_removals(templates):
+    """Decide which missing courses may be removed. True means rebuild nothing yet.
+
+    Up to the limit go at once. More than that, and every course in the batch has to be
+    missing for HOLD_HOURS first, each on its own clock: a course that returns stops
+    waiting, 1 that goes later does not delay the others, and the batch shrinking does
+    not let the rest through early.
+    """
+    HELD.clear()
+    live = {RESOLVED[t["Code"]] for t in templates if t.get("Code") in RESOLVED}
+    approved = read_approved_removals()
+    gone = sorted(s for s in read_manifest() if s not in live)
+    missing = [s for s in gone if s not in approved]
+    before = read_pending()["first_seen"]
+    if len(missing) <= MAX_WITHDRAWALS_PER_RUN and not any(s in before for s in missing):
+        write_pending(False, {})
+        return False
+    now, pending, ready = datetime.datetime.now(datetime.timezone.utc), {}, []
+    for slug in missing:
+        try:
+            first = datetime.datetime.fromisoformat(before[slug])
+            age = (now - first).total_seconds() / 3600
+        except (KeyError, TypeError, ValueError):
+            first, age = now, 0
+        if age < 0:
+            first, age = now, 0
+        if age >= HOLD_HOURS:
+            ready.append(slug)
+        else:
+            pending[slug] = first.isoformat(timespec="seconds")
+    if ready:
+        print(f"missing for over {HOLD_HOURS} hours, removing: {', '.join(ready)}")
+    HELD.update(pending)
+    # Waiting with nothing to remove: rebuild nothing, so that a faulty feed cannot take
+    # courses out of the listings. With something to remove, rebuild and keep the pages
+    # of the rest.
+    hold = bool(pending) and len(pending) == len(gone)
+    write_pending(hold, pending)
+    if pending:
+        msg = (f"Waiting on {len(pending)} courses that have gone from Arlo: {', '.join(sorted(pending))}. "
+               f"In case Arlo has a fault, each comes off once it has been missing for {HOLD_HOURS} hours. "
+               f"To remove them now, add each name to {APPROVED_REMOVALS} and run the sync again.")
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::notice title=Courses waiting to be removed::{msg}")
+        print("HOLD: " + msg)
+    return hold
+
+
 def reconcile_withdrawals(templates):
     """Retire pages for courses that have been taken out of Arlo.
 
@@ -978,18 +1056,9 @@ def reconcile_withdrawals(templates):
     man_path = os.path.join(BASE, MANIFEST)
     previous = read_manifest()
 
+    for slug in HELD:
+        live[slug] = previous[slug]   # waiting (see hold_removals): keep the page
     gone = [slug for slug in previous if slug not in live]
-    approved = read_approved_removals()
-    unapproved = sorted(s for s in gone if s not in approved)
-    if len(unapproved) > MAX_WITHDRAWALS_PER_RUN:
-        msg = (f"{len(unapproved)} courses are no longer in Arlo: {', '.join(unapproved)}. "
-               f"The sync removes at most {MAX_WITHDRAWALS_PER_RUN} at once without a check, "
-               f"so nothing has been changed. If they were archived on purpose, add each name "
-               f"to {APPROVED_REMOVALS} on its own line and run the sync again.")
-        if os.environ.get("GITHUB_ACTIONS"):
-            print(f"::error title=Courses waiting to be removed::{msg}")
-        sys.exit("ABORT: " + msg)
-
     wd_path = os.path.join(BASE, WITHDRAWN_JSON)
     withdrawn = {}
     if os.path.exists(wd_path):
@@ -1037,6 +1106,8 @@ def main():
     built = []
     merge_categories(templates)
     resolve_slugs(templates, read_manifest())
+    if hold_removals(templates):
+        return False
     for t in templates:
         code = t.get("Code")
         if code in SKIP or code in HANDBUILT: continue
@@ -1061,9 +1132,11 @@ def main():
     if uniq:
         print("\ncontent notes (dropped/stripped):")
         for n in uniq: print("  ", n)
+    return True
 
 if __name__ == "__main__":
-    main()
+    if not main():
+        sys.exit(0)
     # Canonical / Open Graph / Course structured data. Run last so it sees the
     # final titles and descriptions, and so a regen can never drop them.
     import _seo_meta

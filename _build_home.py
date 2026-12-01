@@ -117,6 +117,9 @@ BLOCKCOUNT_RE = re.compile(r'(<!-- ttc-blocks -->)(.*?)(<!-- /ttc-blocks -->)', 
 
 
 def main():
+    if bp.read_pending()["hold"]:
+        print("removals are waiting (see _build_pages.py) - index.html left untouched")
+        return
     templates = bp.fetch_templates()
     if len(templates) < bp.MIN_TEMPLATES:
         sys.exit(f"ABORT: Arlo returned {len(templates)} templates, below the floor of "

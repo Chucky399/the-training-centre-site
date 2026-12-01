@@ -1,12 +1,10 @@
-# Courses that may be taken off the website.
+# You normally never need this file. It only speeds a removal up.
 #
-# When courses are archived in Arlo, the sync removes them from the website by itself,
-# up to 2 at a time. If 3 or more go at once, it stops in case Arlo has a fault, and
-# the failed run lists the course names it is waiting on, for example ai-agents.
-# If you meant to archive them, add each name below on its own line, click
-# "Commit changes", then run "Arlo course sync" from the Actions tab.
-# It also picks the change up by itself on its next run. Once the courses are off the
-# site, take their names back off this list. A course published in Arlo again returns.
-ai-agents
-ai-productivity
-ai-strategy-governance
+# When courses are archived in Arlo they come off the website by themselves. 1 or 2 go
+# on the next sync. If 3 or more go at once the site waits 12 hours, in case Arlo has a
+# fault, then removes them by itself on the next sync after that. While it waits, your
+# course dates still update but other Arlo changes wait too.
+#
+# To remove them straight away instead, add each name below on its own line, for example
+# ai-agents, click "Commit changes", then run "Arlo course sync" from the Actions tab.
+# The sync run lists the names. Once they are off the site, take them back off this list.

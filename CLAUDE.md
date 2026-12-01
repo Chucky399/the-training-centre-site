@@ -30,11 +30,18 @@ open https://github.com/Chucky399/the-training-centre-site/actions, click
 
 ## "A course is archived in Arlo but still shows on the site"
 
-Open the latest "Arlo course sync" run in the Actions tab. If it failed with "courses
-are no longer in Arlo", it found 3 or more removals at once and stopped to be safe.
-Confirm with the site owner that they archived the courses it names, then add each
-name on its own line to `approved-removals.txt`, commit to `main`, and run the sync
-as above. 1 or 2 removals need none of this: they go on the next run.
+Removals are automatic. 1 or 2 go on the next run. If 3 or more go at once the site
+waits 12 hours in case Arlo has a fault, then removes them itself. While it waits, course
+dates still update but other Arlo changes are not published, unless part of the batch is
+ready to go: then the site updates and the rest keep their pages until their own 12 hours
+are up. A course archived during a wait also waits 12 hours. Open the latest "Arlo course
+sync" run to see the names. Fewer than 25 courses left in Arlo, or more than half the dates gone,
+still stops the sync with an error, because that looks like Arlo being down: ask the
+developer.
+
+To remove them without waiting, confirm with the site owner that they archived them, add
+each name on its own line to `approved-removals.txt`, commit to `main`, and run the sync
+as above. Take the names off again afterwards.
 
 ## "Change the company details in the footer"
 
