@@ -3,4 +3,4 @@
 # "Arlo course sync" from the Actions tab (or leave it for the next automatic run).
 # Plain text only, under 800 characters, no < or >. Otherwise the run stops and says so.
 # Lines starting with # are notes and are not shown on the site.
-© 2026 The Training Centre. The Training Centre Ltd is registered in England, company number 15746376. Registered office: Seedbed Business Centre, Vanguard Way, Shoeburyness, Essex, SS3 9QY. VAT number GB476426465.
+© 2026 The Training Centre is a trading name of Market Street Consultants Ltd, a company registered in England, company number 10666474. Registered office: Seedbed Business Centre, Vanguard Way, Shoeburyness, Essex, SS3 9QY. VAT number GB265562387.
