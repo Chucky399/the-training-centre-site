@@ -1,0 +1,6 @@
+# This is the company line at the bottom of every page of the website.
+# To change it: edit the line below, click "Commit changes", then run
+# "Arlo course sync" from the Actions tab (or leave it for the next automatic run).
+# Plain text only, under 800 characters, no < or >. Otherwise the run stops and says so.
+# Lines starting with # are notes and are not shown on the site.
+© 2026 The Training Centre. The Training Centre Ltd is registered in England, company number 15746376. Registered office: Seedbed Business Centre, Vanguard Way, Shoeburyness, Essex, SS3 9QY. VAT number GB476426465.

@@ -9,6 +9,8 @@
 import json, os, re, shutil, sys, time, html, urllib.request
 from html.parser import HTMLParser
 
+import _course_extras as extras
+
 BASE = os.path.dirname(os.path.abspath(__file__))
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"}
 # Arlo's OWN hostname - deliberately NOT www.the-training-centre.com.
@@ -41,6 +43,9 @@ WITHDRAWN_JS = "functions/_withdrawn.js"
 # A feed hiccup must never be able to strip the site. More than this many course
 # pages disappearing in one run stops the build for a human to look at.
 MAX_WITHDRAWALS_PER_RUN = 2
+# Courses the site owner has confirmed were archived on purpose (see the notes in the
+# file). These do not count towards the limit above.
+APPROVED_REMOVALS = "approved-removals.txt"
 
 SLUGS = {
     "EURO": "dpo-ready", "CERT8": "cipm", "ISO2": "iso-27001-lead-implementer",
@@ -202,6 +207,39 @@ def fetch_json(url):
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read())
 
+# Plain spelling slips in the Arlo text, corrected as the pages are built. Nothing here
+# changes meaning. Once a slip is fixed in Arlo its line does nothing and can go.
+SPELLING = [
+    (r"\bComplaince\b", "Compliance"), (r"\bregualtions\b", "regulations"),
+    (r"\bPrgramme\b", "Programme"), (r"\bappraoches\b", "approaches"),
+    (r"\battratcs\b", "attracts"), (r"\bdelgates\b", "delegates"),
+    (r"\bbenfits\b", "benefits"), (r"\bseperately\b", "separately"),
+    (r"\bHow to defines FIPs, and explores their origins", "How to define FIPs, and explore their origins"),
+    (r"\bthrough both e Foundational\b", "through both the Foundational"),
+    (r"\bmy Companies aim\b", "my company's aim"),
+    (r"\bChildrens data\b", "Children's data"),
+    (r"\bCoffee's/Teas\b", "Coffees/Teas"),
+    (r"\bDilt[’']s Model\b", "Dilts' Model"),
+]
+
+
+def fix_spelling(templates):
+    def fix(text):
+        for pat, good in SPELLING:
+            text = re.sub(pat, good, text)
+        return text
+    for t in templates:
+        d = t.get("Description") or {}
+        if d.get("Summary"):
+            d["Summary"] = fix(d["Summary"])
+        for f in d.get("ContentFields") or []:
+            c = f.get("Content") or {}
+            # A review is someone else's words, so it is never touched.
+            if c.get("Text") and f.get("FieldName") != "Reviews":
+                c["Text"] = fix(c["Text"])
+    return templates
+
+
 def fetch_templates():
     items, url = [], API
     while url:
@@ -210,7 +248,7 @@ def fetch_templates():
         nxt = d.get("NextPageUri")
         url = (nxt if nxt.startswith("http") else ARLO_HOST + nxt) if nxt else None
         time.sleep(1)
-    return items
+    return fix_spelling(items)
 
 def clean_name(name):
     # Display-side fixes only (the feed keeps John's raw names until he fixes Arlo):
@@ -721,7 +759,8 @@ def build_course_page(t, notes):
     <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-[#1E2B34]">Course details</h2>
     <div class="space-y-3 mt-9">{details_html}</div>
   </div>
-</section>""" if details_html else "") + enquiry_form(name)
+</section>""" if details_html else "") + extras.reviews_section(sys.modules[__name__], fm, notes) \
+        + extras.faq_section(sys.modules[__name__], fm, notes) + enquiry_form(name)
     page += FOOTER
     page += STICKY_CTA.format(cta_href="#dates", cta_label="See dates &amp; book")
     page += '\n<script src="/assets/schedule-data.js"></script>\n<script src="/assets/schedule.js"></script>\n'
@@ -909,6 +948,17 @@ def read_manifest():
         return {}   # unreadable: treat as a first run
 
 
+def read_approved_removals():
+    """Course page names the owner has confirmed may come off the site."""
+    path = os.path.join(BASE, APPROVED_REMOVALS)
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8-sig") as f:
+        lines = [l.strip() for l in f]
+    # Accept a pasted web address as well as the bare name.
+    return {l.rstrip("/").split("/")[-1].lower() for l in lines if l and not l.startswith("#")}
+
+
 def reconcile_withdrawals(templates):
     """Retire pages for courses that have been taken out of Arlo.
 
@@ -929,10 +979,16 @@ def reconcile_withdrawals(templates):
     previous = read_manifest()
 
     gone = [slug for slug in previous if slug not in live]
-    if len(gone) > MAX_WITHDRAWALS_PER_RUN:
-        sys.exit(f"ABORT: {len(gone)} course pages would be retired in one run "
-                 f"({', '.join(sorted(gone))}), above the limit of {MAX_WITHDRAWALS_PER_RUN}. "
-                 "Nothing deleted - check the Arlo feed before rerunning.")
+    approved = read_approved_removals()
+    unapproved = sorted(s for s in gone if s not in approved)
+    if len(unapproved) > MAX_WITHDRAWALS_PER_RUN:
+        msg = (f"{len(unapproved)} courses are no longer in Arlo: {', '.join(unapproved)}. "
+               f"The sync removes at most {MAX_WITHDRAWALS_PER_RUN} at once without a check, "
+               f"so nothing has been changed. If they were archived on purpose, add each name "
+               f"to {APPROVED_REMOVALS} on its own line and run the sync again.")
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::error title=Courses waiting to be removed::{msg}")
+        sys.exit("ABORT: " + msg)
 
     wd_path = os.path.join(BASE, WITHDRAWN_JSON)
     withdrawn = {}
@@ -988,6 +1044,8 @@ def main():
             print(f"  + new course {code} ({clean_name(t.get('Name') or '')}) -> /courses/{RESOLVED[code]}/")
         built.append(build_course_page(t, notes))
     print(f"course pages written: {len(built)}")
+    import _build_cdpo
+    _build_cdpo.main(sys.modules[__name__], templates, notes)
     cat_counts = {}
     for cat_name, (slug, path) in CATEGORIES.items():
         if cat_name == "ISO Standards Training":
@@ -1010,3 +1068,8 @@ if __name__ == "__main__":
     # final titles and descriptions, and so a regen can never drop them.
     import _seo_meta
     _seo_meta.main()
+    # The schedule page and the footer wording. Run from here so the sync workflow
+    # needs no extra steps.
+    import _build_schedule, _build_footer
+    _build_schedule.main()
+    _build_footer.main()

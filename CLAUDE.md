@@ -28,6 +28,21 @@ If you cannot run workflows from here, say so and give these steps instead:
 open https://github.com/Chucky399/the-training-centre-site/actions, click
 "Arlo course sync", click "Run workflow", then the green "Run workflow" button.
 
+## "A course is archived in Arlo but still shows on the site"
+
+Open the latest "Arlo course sync" run in the Actions tab. If it failed with "courses
+are no longer in Arlo", it found 3 or more removals at once and stopped to be safe.
+Confirm with the site owner that they archived the courses it names, then add each
+name on its own line to `approved-removals.txt`, commit to `main`, and run the sync
+as above. 1 or 2 removals need none of this: they go on the next run.
+
+## "Change the company details in the footer"
+
+Edit the 1 line of wording in `footer-company-details.txt`, commit to `main`, and run
+the sync as above. It updates the footer of every page. Never edit footers in the
+HTML files. The terms and privacy pages also name the company in their legal wording;
+that is separate and is not changed by this file.
+
 ## Do not
 
 - Do not create or edit course pages, category pages, the homepage course rows,
