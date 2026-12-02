@@ -16,7 +16,7 @@ TICK = ('<li class="flex items-start gap-3"><span class="text-[#13B4EA] mt-0.5">
         'fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13l4 4L19 7"/></svg></span><span>{}</span></li>')
 
 # The accreditation answer is shown under the question people ask.
-TITLES = {"Provided by": "Who accredits the certificate?"}
+TITLES = {"Provided by": "Who accredits the certificate?", "CPD Hours": "How many CPD hours?"}
 # Our own closing line on the CIPP/E comparison, kept under the client's answer.
 CIPPE = ('<p class="text-[#47545D] leading-relaxed mt-4">Many delegates do both. '
          '<a href="/courses/cipp-e/" class="font-semibold text-[#0085B7]">See the CIPP/E course</a>.</p>')
@@ -28,9 +28,9 @@ def main(bp, templates, notes):
         return
     fm = bp.field_map(t)
     clean = lambda name: bp.sanitise(bp.strip_vat_sentences(fm.get(name, ""), notes), notes)
-    # "CPD Hours" is left out: Arlo says 24 there and 21 in the course summary.
+    # "CPD Hours" back in 2 Dec 2026: John confirmed 24 in both places in Arlo.
     details = "".join(extras.item(TITLES.get(name, name), clean(name)) for name in
-                      ("Prerequisites", "Assessment", "Provided by", "Our Guarantee")
+                      ("Prerequisites", "Assessment", "CPD Hours", "Provided by", "Our Guarantee")
                       if bp.plain_text(clean(name)))
     parts = {
         "included": "".join("\n      " + TICK.format(bp.esc(i)) for i in bp.included_items(fm, notes)[0]),
