@@ -6,8 +6,9 @@ from html.parser import HTMLParser
 FAQ_FIELD = "Questions Delegates Ask Us"
 REVIEW_FIELD = "Reviews"
 # Reviews stay off the site until the owner has confirmed each is a real customer's
-# words, given with permission. Change to True to publish them.
-SHOW_REVIEWS = False
+# words, given with permission. John confirmed all of them on 2 Dec 2026 ("the other
+# feedback/references are from real customers, so please add those too").
+SHOW_REVIEWS = True
 
 
 class _Blocks(HTMLParser):
@@ -110,25 +111,34 @@ def faq_section(bp, fm, notes):
 """
 
 
-def reviews_section(bp, fm, notes):
-    """The last line of the field is who said it. No star rating is added: none is given."""
-    if not SHOW_REVIEWS:
-        return ""
+def review_quote(bp, fm, notes):
+    """(quote, who) as page-ready HTML, or None. The last line of the field is who said it."""
     lines = [re.sub(r"<[^>]+>", "", t) for _, t in blocks(fm.get(REVIEW_FIELD, ""))]
     if len(lines) < 2:
-        return ""
-    who = lines[-1].strip(" -\u2013\u2014")
-    quote = " ".join(lines[:-1]).strip(" \"\u201c\u201d")
+        return None
+    who = lines[-1].strip(" -–—")
+    quote = " ".join(lines[:-1]).strip(" \"“”")
     if "jarrett" in (who + quote).lower():
         notes.append("review-held: names the agency")
+        return None
+    return bp.sanitise(quote, notes), bp.sanitise(who, notes)
+
+
+def reviews_section(bp, fm, notes):
+    """No star rating is added: none is given."""
+    if not SHOW_REVIEWS:
         return ""
+    r = review_quote(bp, fm, notes)
+    if not r:
+        return ""
+    quote, who = r
     return f"""
 <section id="testimonials" class="scroll-mt-28 bg-[#323F48]">
   <div class="max-w-3xl mx-auto px-5 py-16">
     <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white">What delegates say</h2>
     <figure class="bg-white rounded-[8px] p-7 mt-9">
-      <blockquote class="text-[#2C2C2C] leading-relaxed">&ldquo;{bp.sanitise(quote, notes)}&rdquo;</blockquote>
-      <figcaption class="mt-4 text-sm font-semibold text-[#47545D]">{bp.sanitise(who, notes)}</figcaption>
+      <blockquote class="text-[#2C2C2C] leading-relaxed">&ldquo;{quote}&rdquo;</blockquote>
+      <figcaption class="mt-4 text-sm font-semibold text-[#47545D]">{who}</figcaption>
     </figure>
   </div>
 </section>
